@@ -11,29 +11,33 @@ export default async function handler(req, res) {
     const apiKey = (process.env.GEMINI_API_KEY || '').trim();
 
     if (!apiKey) {
-      return res.status(400).json({ error: 'GEMINI_API_KEY is missing in Vercel.' });
+      return res.status(400).json({ error: 'GEMINI_API_KEY is missing in Vercel Environment Variables.' });
     }
 
-    const activePrompt = systemInstruction || "You are HAD AI, a fast personal assistant.";
+    const activePrompt = systemInstruction || "You are HAD AI, a fast and helpful personal assistant.";
     
-    // Using official Google Gemini model identifiers
-    const models = ['gemini-3.6-flash', 'gemini-3.8-flash'];
+    // Current active models for AQ. keys: 3.5 Flash-Lite (fastest) with 4 Hydrogen fallback
+    const models = ['gemini-3.5-flash-lite', 'gemini-4-hydrogen'];
     let lastErrorDetails = null;
 
     for (const model of models) {
       try {
         const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${encodeURIComponent(apiKey)}`;
-        
+
         const response = await fetch(endpoint, {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({
             contents,
-            systemInstruction: { parts: [{ text: activePrompt }] }
+            systemInstruction: { parts: [{ text: activePrompt }] },
+            generationConfig: {
+              thinkingConfig: { thinkingLevel: "low" }
+            }
           })
         });
 
         const data = await response.json();
+
         if (response.ok && data.candidates) {
           return res.status(200).json(data);
         }
@@ -44,7 +48,7 @@ export default async function handler(req, res) {
       }
     }
 
-    return res.status(500).json({ error: `API Model Error: ${lastErrorDetails}` });
+    return res.status(500).json({ error: `Gemini API Error: ${lastErrorDetails}` });
   } catch (err) {
     return res.status(500).json({ error: 'Server Exception: ' + err.message });
   }
